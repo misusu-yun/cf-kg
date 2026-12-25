@@ -52,13 +52,17 @@ function summarizeResponse(resp) {
  * 执行单账号签到
  * @param {{userid: string, token: string}} user
  * @param {boolean} isSunday 是否周日（刷新 token）
+ * @param {(msg: string) => void} [onLog] 实时日志回调
  * @returns {Promise<{result: object, user: object, needRefresh: boolean}>}
  */
-async function checkinOne(user, isSunday) {
+async function checkinOne(user, isSunday, onLog = () => {}) {
   const safeUserId = maskIdentifier(user.userid);
   /** @type {any[]} */
   const logs = [];
-  const log = (level, msg) => logs.push({ level, msg, t: Date.now() });
+  const log = (level, msg) => {
+    logs.push({ level, msg, t: Date.now() });
+    onLog(msg);
+  };
 
   // 1. 验证 token
   let userDetailRes;
@@ -155,7 +159,10 @@ async function checkinOne(user, isSunday) {
       if (ad.body.status === 1) {
         log('success', `第${i}次领取成功`);
         claimCount++;
-        if (i !== 8) await delay(30 * 1000);
+        if (i !== 8) {
+          log('info', `等待 30 秒后继续第${i + 1}次...`);
+          await delay(30 * 1000);
+        }
       } else if (ad.body.error_code === 30002) {
         log('info', '今天次数已用光');
         break;
@@ -238,7 +245,7 @@ export async function runCheckin(users, onLog = () => {}) {
       const i = index++;
       const user = users[i];
       try {
-        const r = await checkinOne(user, isSunday);
+        const r = await checkinOne(user, isSunday, onLog);
         results[i] = r.result;
         if (r.needRefresh) {
           anyRefresh = true;

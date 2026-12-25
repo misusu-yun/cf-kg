@@ -59,7 +59,7 @@ export default {
           return handleQrStatus(request, env, type);
         case '/api/checkin':
           if (request.method !== 'POST') return json({ ok: false, error: 'method not allowed' }, 405);
-          return handleManualCheckin(request, env, type);
+          return handleManualCheckin(request, env, type, ctx);
         case '/api/state':
           return json({ state: await getState(env.KG_KV, type) });
         case '/api/accounts':
@@ -528,7 +528,7 @@ async function handleCoinStatus(env) {
 
 /* ─────────────── 手动执行（流式输出） ─────────────── */
 
-async function handleManualCheckin(request, env, type) {
+async function handleManualCheckin(request, env, type, ctx) {
   const listKind = await resolveListKind(env, type);
   const users = await getUsers(env.KG_KV, listKind);
   if (users.length === 0) {
@@ -626,7 +626,9 @@ async function handleManualCheckin(request, env, type) {
       }
     }
   };
-  task(); // 不 await，立即返回流
+  // 后台继续执行：即使页面断开/刷新，任务也能跑完并落状态
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task());
+  else task();
 
   return new Response(readable, {
     headers: {

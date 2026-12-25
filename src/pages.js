@@ -742,11 +742,17 @@ document.querySelectorAll('[data-del]').forEach(function (btn) {
   };
 });
 
+var running = false;
 document.querySelectorAll('[data-run]').forEach(function (btn) {
   btn.onclick = async function () {
+    if (running) {
+      appendLog('已有任务正在运行，请稍候…');
+      return;
+    }
+    running = true;
     var type = this.dataset.run;
     var others = document.querySelectorAll('[data-run]');
-    others.forEach(function (b) { b.disabled = true; });
+    others.forEach(function (b) { b.setAttribute('aria-busy', 'true'); b.style.opacity = '.55'; });
     termEl.classList.add('show');
     logEl.textContent = '';
     appendLog(type === 'std'
@@ -773,7 +779,8 @@ document.querySelectorAll('[data-run]').forEach(function (btn) {
       setTimeout(function () { location.reload(); }, 3000);
     } catch (e) {
       appendLog('请求失败: ' + e.message);
-      others.forEach(function (b) { b.disabled = false; });
+      running = false;
+      others.forEach(function (b) { b.removeAttribute('aria-busy'); b.style.opacity = ''; });
     }
   };
 });
